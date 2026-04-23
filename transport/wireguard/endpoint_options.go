@@ -49,10 +49,10 @@ type AmneziaOptions struct {
 	S2    int
 	S3    int
 	S4    int
-	H1    uint32
-	H2    uint32
-	H3    uint32
-	H4    uint32
+	H1    string
+	H2    string
+	H3    string
+	H4    string
 	I1    string
 	I2    string
 	I3    string

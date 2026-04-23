@@ -1,10 +1,59 @@
 package option
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/netip"
+	"strconv"
 
 	"github.com/sagernet/sing/common/json/badoption"
 )
+
+// WGHField is a WireGuard/Amnezia magic-header field that may be expressed
+// either as a single uint32 (`"h1": 1542731426`) or as a range string
+// (`"h1": "1542731426-1935247165"`). The underlying wireguard-go UAPI
+// handler accepts both forms, so we preserve the raw token verbatim and
+// pass it through to IpcSet. Empty/zero values are treated as unset.
+type WGHField string
+
+func (h WGHField) String() string { return string(h) }
+
+// IsZero reports whether the field is unset (empty or a literal "0").
+func (h WGHField) IsZero() bool {
+	s := string(h)
+	return s == "" || s == "0"
+}
+
+func (h WGHField) MarshalJSON() ([]byte, error) {
+	s := string(h)
+	if s == "" {
+		return []byte(`""`), nil
+	}
+	// If it parses as an integer, emit as a number for back-compat.
+	if _, err := strconv.ParseUint(s, 10, 32); err == nil {
+		return []byte(s), nil
+	}
+	return json.Marshal(s)
+}
+
+func (h *WGHField) UnmarshalJSON(data []byte) error {
+	data = bytes.TrimSpace(data)
+	if len(data) == 0 || bytes.Equal(data, []byte("null")) {
+		*h = ""
+		return nil
+	}
+	if data[0] == '"' {
+		var s string
+		if err := json.Unmarshal(data, &s); err != nil {
+			return err
+		}
+		*h = WGHField(s)
+		return nil
+	}
+	// Numeric form — keep verbatim text (UAPI parses decimal).
+	*h = WGHField(string(data))
+	return nil
+}
 
 type WireGuardEndpointOptions struct {
 	System                     bool                             `json:"system,omitempty"`
@@ -61,10 +110,10 @@ type WireGuardAmnezia struct {
 	S2    int    `json:"s2,omitempty"`
 	S3    int    `json:"s3,omitempty"`
 	S4    int    `json:"s4,omitempty"`
-	H1    uint32 `json:"h1,omitempty"`
-	H2    uint32 `json:"h2,omitempty"`
-	H3    uint32 `json:"h3,omitempty"`
-	H4    uint32 `json:"h4,omitempty"`
+	H1    WGHField `json:"h1,omitempty"`
+	H2    WGHField `json:"h2,omitempty"`
+	H3    WGHField `json:"h3,omitempty"`
+	H4    WGHField `json:"h4,omitempty"`
 	I1    string `json:"i1,omitempty"`
 	I2    string `json:"i2,omitempty"`
 	I3    string `json:"i3,omitempty"`
